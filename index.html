@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>海龜湯遊戲</title>
+  <style>
+    :root { color-scheme:light dark; --background:light-dark(#f5f3ee,#171817); --foreground:light-dark(#1c2422,#edf2ef); --card:light-dark(#ffffff,#232624); --card-foreground:var(--foreground); --muted:light-dark(#e9ece9,#303431); --muted-foreground:light-dark(#65716c,#aab5af); --primary:light-dark(#245c4d,#a9d5c8); --primary-foreground:light-dark(#ffffff,#10211c); --accent:light-dark(#e1eee9,#294239); --accent-foreground:var(--foreground); --border:light-dark(#d7ddd9,#414743); --input:var(--border); --viz-series-1:light-dark(#196b55,#74d1b5); font-family:Inter,ui-sans-serif,system-ui,"Noto Sans TC",sans-serif; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:32px 18px; background:var(--background); color:var(--foreground); }
+    body>div { max-width:760px; margin:auto; }
+    .card { background:var(--card); color:var(--card-foreground); border:1px solid var(--border); border-radius:14px; padding:18px; }
+    .btn { appearance:none; display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:8px 14px; border:1px solid var(--border); border-radius:9px; background:var(--card); color:var(--foreground); font:inherit; cursor:pointer; }
+    .btn:hover { background:var(--accent); }
+    .btn-primary { background:var(--primary); color:var(--primary-foreground); border-color:transparent; }
+    .btn-ghost { background:transparent; }
+    .form-label { font-weight:500; }
+    .form-control { width:100%; min-height:42px; padding:9px 11px; border:1px solid var(--input); border-radius:9px; background:var(--card); color:var(--foreground); font:inherit; }
+    .viz-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .viz-badge { display:inline-flex; padding:5px 10px; border-radius:999px; background:var(--accent); color:var(--accent-foreground); white-space:nowrap; }
+    .text-muted { color:var(--muted-foreground); }
+    svg { width:16px; height:16px; }
+    @media(max-width:520px){ body{padding:18px 12px;} }
+  </style>
+</head>
+<body>
+<div id="turtle-soup-game">
+  <style>
+    #turtle-soup-game { color: var(--foreground); font-family: inherit; }
+    #turtle-soup-game .ts-shell { display: grid; gap: 16px; }
+    #turtle-soup-game .ts-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+    #turtle-soup-game .ts-title { display:flex; align-items:center; gap:10px; }
+    #turtle-soup-game .ts-title h2 { margin:0; }
+    #turtle-soup-game .ts-sub { margin:4px 0 0; color:var(--muted-foreground); }
+    #turtle-soup-game .ts-story { padding:22px; }
+    #turtle-soup-game .ts-story p { margin:0; }
+    #turtle-soup-game .ts-story .ts-label { color:var(--muted-foreground); margin-bottom:10px; }
+    #turtle-soup-game .ts-story .ts-riddle { font-weight:500; }
+    #turtle-soup-game .ts-log { display:grid; gap:8px; min-height:104px; }
+    #turtle-soup-game .ts-entry { display:flex; gap:10px; align-items:flex-start; }
+    #turtle-soup-game .ts-answer { min-width:3.5em; font-weight:500; color:var(--viz-series-1); }
+    #turtle-soup-game .ts-q { color:var(--muted-foreground); }
+    #turtle-soup-game .ts-form { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:end; }
+    #turtle-soup-game .ts-form .form-label { grid-column:1 / -1; }
+    #turtle-soup-game .ts-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    #turtle-soup-game .ts-reveal { margin-top:4px; }
+    #turtle-soup-game .ts-reveal[hidden] { display:none; }
+    #turtle-soup-game .ts-reveal h3 { margin-top:0; }
+    #turtle-soup-game .ts-reveal p { margin-bottom:0; }
+    #turtle-soup-game .ts-toast { color:var(--muted-foreground); min-height:1.4em; }
+    @media (max-width:520px) { #turtle-soup-game .ts-form { grid-template-columns:1fr; } #turtle-soup-game .ts-head { display:grid; } }
+  </style>
+  <section class="ts-shell" aria-labelledby="ts-heading">
+    <header class="ts-head">
+      <div>
+        <div class="ts-title"><i data-lucide="shell" aria-hidden="true"></i><h2 id="ts-heading">海龜湯</h2></div>
+        <p class="ts-sub">只能問能用「是／否／無關」回答的問題，猜出故事全貌。</p>
+      </div>
+      <span id="ts-round" class="viz-badge">第 1 題</span>
+    </header>
+
+    <article class="card ts-story">
+      <p class="ts-label">湯面</p>
+      <p id="ts-riddle" class="ts-riddle"></p>
+    </article>
+
+    <div>
+      <div class="viz-row" aria-label="快速提問">
+        <button type="button" class="btn btn-ghost ts-preset" data-q="這件事和死者的職業有關嗎？">與職業有關？</button>
+        <button type="button" class="btn btn-ghost ts-preset" data-q="現場還有其他人嗎？">有其他人？</button>
+        <button type="button" class="btn btn-ghost ts-preset" data-q="這是一場意外嗎？">是意外？</button>
+      </div>
+    </div>
+
+    <div id="ts-log" class="ts-log" aria-live="polite"></div>
+
+    <form id="ts-form" class="ts-form">
+      <label class="form-label" for="ts-question">你的問題</label>
+      <input id="ts-question" class="form-control" autocomplete="off" placeholder="例如：他認識那個女人嗎？" required>
+      <button class="btn btn-primary" type="submit"><i data-lucide="send" aria-hidden="true"></i> 提問</button>
+    </form>
+
+    <div class="ts-actions">
+      <button id="ts-hint" type="button" class="btn"><i data-lucide="lightbulb" aria-hidden="true"></i> 給我提示</button>
+      <button id="ts-reveal-btn" type="button" class="btn"><i data-lucide="eye" aria-hidden="true"></i> 揭曉湯底</button>
+      <button id="ts-next" type="button" class="btn btn-ghost"><i data-lucide="shuffle" aria-hidden="true"></i> 換一題</button>
+    </div>
+    <p id="ts-toast" class="ts-toast" aria-live="polite"></p>
+    <article id="ts-reveal" class="card ts-reveal" hidden>
+      <h3>湯底</h3><p id="ts-solution"></p>
+    </article>
+  </section>
+  <script>
+    (() => {
+      const root = document.getElementById('turtle-soup-game');
+      const cases = [
+        {
+          riddle:'一名男子每天都搭電梯回家。晴天時，他只搭到十樓，再走樓梯到二十樓；下雨天卻會直接搭到二十樓。為什麼？',
+          solution:'男子個子很矮，平常只能按到十樓；下雨時帶著長傘，可以用傘尖按到二十樓。',
+          hints:['關鍵在男子的身體條件。','下雨天，他手上多了一樣東西。'],
+          rules:[['矮|身高|個子', '是'],['傘|雨傘|手上', '是'],['電梯.*壞|故障', '否'],['職業|其他人|意外|認識', '無關']]
+        },
+        {
+          riddle:'女人走進餐廳，點了一碗海龜湯。她喝了一口，問老闆：「這真的是海龜湯嗎？」得到肯定答覆後，她回家自殺了。為什麼？',
+          solution:'她曾遭遇海難，同行者給她喝「海龜湯」才讓她活下來。如今喝到真正的海龜湯，她發現味道不同，明白當年喝的是遇難同伴的肉湯，因無法承受真相而自殺。',
+          hints:['她以前也喝過一碗自稱是海龜湯的湯。','關鍵是兩碗湯的味道不同。'],
+          rules:[['海難|船|荒島|遇難', '是'],['以前|曾經|喝過', '是'],['人肉|同伴|死人', '是'],['老闆.*騙|這次.*假', '否'],['職業|其他人|意外', '無關']]
+        },
+        {
+          riddle:'一名男子被發現死在上鎖的房間裡，地上只有一灘水和碎玻璃，沒有任何凶器。發生了什麼事？',
+          solution:'男子養了一條珍貴的魚。魚缸意外破裂，水流出，魚缺氧死亡；「男子」其實是那條公魚。',
+          hints:['「男子」這個稱呼誤導了你。','碎玻璃原本是某種容器。'],
+          rules:[['人類|是人|真正的人', '否'],['魚|魚缸|動物', '是'],['玻璃.*容器|水族箱', '是'],['謀殺|兇手|凶手', '否'],['意外', '是'],['職業|其他人|認識', '無關']]
+        }
+      ];
+      let index = 0, hint = 0, asked = 0;
+      const $ = s => root.querySelector(s);
+      function render(){
+        const c=cases[index]; hint=0; asked=0;
+        $('#ts-riddle').textContent=c.riddle;
+        $('#ts-solution').textContent=c.solution;
+        $('#ts-round').textContent=`第 ${index+1} 題`;
+        $('#ts-log').innerHTML='<p class="text-muted">還沒有提問。從細節開始排除吧。</p>';
+        $('#ts-reveal').hidden=true; $('#ts-toast').textContent='';
+      }
+      function answer(q){
+        const c=cases[index]; let a='無關';
+        for(const [pattern,result] of c.rules){ if(new RegExp(pattern).test(q)){ a=result; break; } }
+        if(/嗎|是否|是不是|有沒有|有關|意外|認識|存在|曾經|以前|因為/.test(q)===false) a='請改問是非題';
+        if(asked===0) $('#ts-log').innerHTML=''; asked++;
+        const row=document.createElement('div'); row.className='ts-entry';
+        const ans=document.createElement('span'); ans.className='ts-answer'; ans.textContent=a;
+        const txt=document.createElement('span'); txt.className='ts-q'; txt.textContent=q;
+        row.append(ans,txt); $('#ts-log').prepend(row);
+      }
+      $('#ts-form').addEventListener('submit',e=>{e.preventDefault(); const input=$('#ts-question'); answer(input.value.trim()); input.value=''; input.focus();});
+      root.querySelectorAll('.ts-preset').forEach(b=>b.addEventListener('click',()=>answer(b.dataset.q)));
+      $('#ts-hint').addEventListener('click',()=>{ const hs=cases[index].hints; $('#ts-toast').textContent=hint<hs.length?`提示 ${hint+1}：${hs[hint++]}`:'提示都給完了，試著揭曉湯底吧。'; });
+      $('#ts-reveal-btn').addEventListener('click',()=>{ $('#ts-reveal').hidden=false; $('#ts-toast').textContent='真相揭曉！你推理到了多少？'; });
+      $('#ts-next').addEventListener('click',()=>{ index=(index+1)%cases.length; render(); });
+      render();
+    })();
+  </script>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<script>if(window.lucide) lucide.createIcons({attrs:{width:16,height:16}});</script>
+</body>
+</html>
+
